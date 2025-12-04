@@ -39,9 +39,42 @@ export const AdminDashboard: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this template?")) {
-        await db.deleteProduct(id);
-        const data = await db.getProducts();
-        setProducts(data);
+                setIsLoading(true);
+                try {
+                    // Prefer server-side delete via our protected endpoint (vercel).
+                    const resp = await fetch('/api/delete-product', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id, userId: user?.id })
+                    });
+
+                    if (resp.ok) {
+                        const json = await resp.json();
+                        if (!json.ok) {
+                            // Server returned no-ok
+                            alert('Delete failed: ' + (json.error || JSON.stringify(json)));
+                        }
+                    } else {
+                        // If serverless endpoint isn't available (local dev) or returned an error,
+                        // attempt a client-side delete as a fallback.
+                        const text = await resp.text();
+                        console.warn('Server delete failed, falling back to client delete. server response:', resp.status, text);
+                        const fallback = await db.deleteProduct(id);
+                        if (!fallback.ok) {
+                            alert('Failed to delete template. Details: ' + (fallback.error || 'unknown'));
+                        }
+                    }
+                } catch (e: any) {
+                    console.warn('Server delete request failed, falling back to client delete:', e?.message ?? e);
+                    const fallback = await db.deleteProduct(id);
+                    if (!fallback.ok) {
+                        alert('Failed to delete template. Details: ' + (fallback.error || 'unknown'));
+                    }
+                }
+
+                const data = await db.getProducts();
+                setProducts(data);
+                setIsLoading(false);
     }
   };
 

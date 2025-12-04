@@ -128,7 +128,11 @@ export const ProductHero: React.FC<ProductHeroProps> = ({ product }) => {
         {/* Bundle & Save Box */}
         <div className="border-t border-gray-200 pt-6">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-4">Bundle & Save</h3>
-            <div className="border-2 border-brand-accent bg-brand-light/10 rounded-xl p-4 flex justify-between items-center relative overflow-hidden group hover:bg-brand-light/20 transition">
+      <button type="button" onClick={() => {
+        const whatsappNumber = '923112908417';
+        const defaultMessage = encodeURIComponent(`Hi, I'm interested in buying ${product.title} for Rs.${product.price.toFixed(2)}.`);
+        window.open(`https://wa.me/${whatsappNumber}?text=${defaultMessage}`, '_blank');
+      }} className="w-full text-left border-2 border-brand-accent bg-brand-light/10 rounded-xl p-4 flex justify-between items-center relative overflow-hidden group hover:bg-brand-light/20 transition">
                 <div className="absolute top-0 left-0 w-1.5 h-full bg-brand-accent"></div>
                 <div className="flex items-center gap-4 pl-2">
                     <div className="w-6 h-6 rounded-full border-[5px] border-brand-accent bg-white shadow-sm"></div>
@@ -141,7 +145,7 @@ export const ProductHero: React.FC<ProductHeroProps> = ({ product }) => {
                      <span className="block font-bold text-brand-accent text-xl">Rs.{product.price}</span>
                      <span className="block text-xs line-through text-gray-400">Rs.{product.originalPrice}</span>
                 </div>
-            </div>
+      </button>
         </div>
 
         <button 

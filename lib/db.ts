@@ -58,6 +58,7 @@ import { supabase } from './supabase';
   create policy "Public Read Products" on products for select using (true);
   create policy "Public Insert Products" on products for insert with check (true);
   create policy "Public Update Products" on products for update using (true);
+  create policy "Public Delete Products" on products for delete using (true);
 
   alter table users enable row level security;
   create policy "Public Read Users" on users for select using (true);
@@ -174,7 +175,12 @@ export const db = {
         
         if (!data || data.length === 0) {
              // Attempt seed but assume it might fail if network is down, so ignore error
-            await supabase.from('products').upsert(DEFAULT_PRODUCT).catch(() => {});
+            // Use INSERT here to avoid unintentionally overwriting existing rows via upsert.
+            try {
+                await supabase.from('products').insert(DEFAULT_PRODUCT);
+            } catch (e) {
+                // ignore seed failure
+            }
             return [DEFAULT_PRODUCT];
         }
 
@@ -192,18 +198,42 @@ export const db = {
     }
   },
 
-  saveProduct: async (product: Product) => {
-    try {
-        const { error } = await supabase.from('products').upsert(product);
-        if (error) console.error('Error saving product:', error.message);
-    } catch (e) { console.error(e) }
-  },
+    // Inserts a new product. Use `updateProduct` to modify existing products.
+    saveProduct: async (product: Product) => {
+        try {
+                const { error } = await supabase.from('products').insert(product);
+                if (error) console.error('Error inserting product:', error.message);
+        } catch (e) { console.error(e) }
+    },
 
-  deleteProduct: async (id: string) => {
+    // Update an existing product by id
+    updateProduct: async (id: string, updates: Partial<Product>) => {
+        try {
+                const { error } = await supabase.from('products').update(updates).eq('id', id);
+                if (error) console.error('Error updating product:', error.message);
+        } catch (e) { console.error(e) }
+    },
+
+  // Deletes a product by id. Returns an object with success flag and optional error message.
+  deleteProduct: async (id: string): Promise<{ ok: boolean; error?: string }> => {
      try {
-         const { error } = await supabase.from('products').delete().eq('id', id);
-         if (error) console.error('Error deleting product:', error.message);
-     } catch (e) { console.error(e) }
+         const res: any = await supabase.from('products').delete().eq('id', id);
+         const { data, error } = res;
+         if (error) {
+             console.error('Error deleting product:', error.message || JSON.stringify(error));
+             return { ok: false, error: error.message || JSON.stringify(error) };
+         }
+         // If no rows were deleted, data may be empty; surface that as an error
+         if (!data || (Array.isArray(data) && data.length === 0)) {
+             const msg = 'No rows were deleted (possible RLS or missing row).';
+             console.warn(msg);
+             return { ok: false, error: msg };
+         }
+         return { ok: true };
+     } catch (e: any) {
+         console.error('Exception deleting product:', e?.message ?? String(e));
+         return { ok: false, error: e?.message ?? String(e) };
+     }
   },
 
   // --- REVIEWS ---
